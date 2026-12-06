@@ -121,9 +121,9 @@ def main():
         chain.append((node, cells[:count]))
         del cells[:count]
     assert [n.name for n, _ in chain] == [
-        "zip_xy_scaler", "left_swipe_axis_mapper", "left_wheel_to_hwheel",
+        "left_swipe_axis_mapper", "left_wheel_to_hwheel", "left_motion_to_scroll",
         "left_middle_click_mapper"]
-    assert [params for _, params in chain] == [[0, 1], [], [], []]
+    assert [params for _, params in chain] == [[], [], [], []]
 
     def process(kind, code, value, sync=True):
         # Model the pinned standard processors using the actual built properties.
@@ -146,12 +146,15 @@ def main():
 
     rel, key = c["INPUT_EV_REL"], c["INPUT_EV_KEY"]
     for value in (-32768, -100, -1, 0, 1, 100, 32767):
-        for code in ("INPUT_REL_X", "INPUT_REL_Y"):
-            assert process(rel, c[code], value) == (rel, c[code], 0, True)
-        assert process(rel, c["INPUT_REL_HWHEEL"], value) == (
-            rel, c["INPUT_REL_DIAL"], value, True)
+        assert process(rel, c["INPUT_REL_X"], value) == (
+            rel, c["INPUT_REL_HWHEEL"], value, True)
+        assert process(rel, c["INPUT_REL_Y"], value) == (
+            rel, c["INPUT_REL_WHEEL"], value, True)
+        # Native two-finger vertical scroll is mapped before one-finger Y motion.
         assert process(rel, c["INPUT_REL_WHEEL"], value) == (
             rel, c["INPUT_REL_HWHEEL"], value, True)
+        assert process(rel, c["INPUT_REL_HWHEEL"], value) == (
+            rel, c["INPUT_REL_DIAL"], value, True)
     for value in (0, 1):
         assert process(key, c["INPUT_BTN_1"], value) == (key, c["INPUT_BTN_2"], value, True)
         assert process(key, c["INPUT_BTN_0"], value) == (key, c["INPUT_BTN_0"], value, True)
@@ -169,7 +172,7 @@ def main():
     count -= 1
     assert count == 0
     print("PASS: built pins, gestures, split routing, roles, battery/sleep/Studio config")
-    print("PASS: processor order, signed motion blocking, swipe/scroll separation, tab keys, sync")
+    print("PASS: processor order, two-axis motion scrolling, swipe/scroll separation, tab keys, sync")
     print("PASS: event model preserves left hold through movement and a right tap")
     print("Hardware/BLE/Deep Sleep acceptance tests remain manual.")
 

@@ -142,7 +142,7 @@
 
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
-        sensitivity = <100>;
+        sensitivity = <75>;
         scroll-sensitivity = <5>;
         hold-time = <250>;
         enable-power-management;

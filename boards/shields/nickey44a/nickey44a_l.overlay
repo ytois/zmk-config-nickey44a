@@ -71,7 +71,8 @@
             reg = <0>;
             device = <&left_tps43>;
             /* Map one-finger XY motion after separating native swipe events. */
-            input-processors = <&left_swipe_axis_mapper>,
+            input-processors = <&zip_xy_scaler 1 20>,
+                               <&left_swipe_axis_mapper>,
                                <&left_wheel_to_hwheel>,
                                <&left_motion_to_scroll>,
                                <&left_middle_click_mapper>;
@@ -105,8 +106,8 @@
 
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
-        sensitivity = <75>;
-        scroll-sensitivity = <5>;
+        sensitivity = <85>;
+        scroll-sensitivity = <3>;
         hold-time = <1>;
         enable-power-management;
         /* Keep physical vertical motion on WHEEL: no controller XY swap. */

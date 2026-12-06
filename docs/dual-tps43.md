@@ -50,19 +50,24 @@ westのrevision、ZMK本体、Azoteqドライバーは変更しない。
 右TPS43 → 既存の右input-listener → 既存orientation/swipe/inertia/Snipe → 共通HID
 ```
 
-左のprocessor順序は次の通り。1〜4はBLE転送前、5は右central側で行う。
+左のprocessor順序は次の通り。1〜5はBLE転送前、6は右central側で行う。
 
 | 順序 | Processor | 結果 |
 |---|---|---|
-| 1 | `left_swipe_axis_mapper` | 元のREL_HWHEELをREL_DIALへ変換し、左右スワイプ用に保持 |
-| 2 | `left_wheel_to_hwheel` | 元のREL_WHEEL（2本指上下スクロール）をREL_HWHEELへ変換 |
-| 3 | `left_motion_to_scroll` | REL_X→REL_HWHEEL、REL_Y→REL_WHEELに変換し、1本指移動を2軸スクロールにする |
-| 4 | `left_middle_click_mapper` | BTN_1をBTN_2へ変換、DOWN/UPは保持 |
-| 5 | `left_tps43_tab_swipe` | REL_DIALからタブ移動を判定し、この軸のスクロール出力を抑止。REL_HWHEELは水平スクロールとして通過 |
+| 1 | `zip_xy_scaler 1 20` | 1本指のREL_X/Y移動量を1/20に抑える |
+| 2 | `left_swipe_axis_mapper` | 元のREL_HWHEELをREL_DIALへ変換し、左右スワイプ用に保持 |
+| 3 | `left_wheel_to_hwheel` | 元のREL_WHEEL（2本指上下スクロール）をREL_HWHEELへ変換 |
+| 4 | `left_motion_to_scroll` | REL_X→REL_HWHEEL、REL_Y→REL_WHEELに変換し、1本指移動を2軸スクロールにする |
+| 5 | `left_middle_click_mapper` | BTN_1をBTN_2へ変換、DOWN/UPは保持 |
+| 6 | `left_tps43_tab_swipe` | REL_DIALからタブ移動を判定し、この軸のスクロール出力を抑止。REL_HWHEELは水平スクロールとして通過 |
 
-左TPS43の`invert-scroll-y`でWHEELの符号を反転してからHWHEELへ変換し、
-2本指上下操作を水平スクロールとして出力する。1本指のY移動は後段でWHEELへ
-変換するため、縦スクロールのままになる。
+左TPS43の`scroll-sensitivity = <3>`で2本指スクロール感度を下げる。
+TPS43の`sensitivity = <85>`と`zip_xy_scaler 1 20`で、1本指移動のスクロール量は
+入力移動量の約4.25%になる。右の2本指スワイプに使う`scroll-sensitivity = <4>`と
+同程度を狙った設定。左の2本指スクロールは`scroll-sensitivity = <3>`のまま。
+`invert-scroll-y`でWHEELの符号を反転してからHWHEELへ変換し、2本指上下操作を
+水平スクロールとして出力する。1本指のY移動は後段でWHEELへ変換するため、
+縦スクロールのままになる。
 左右スワイプは`invert-scroll-x`で符号を反転する。判定閾値は8、
 左右方向の累積量が上下方向の総移動量の2倍以上の場合にタブを切り替える。
 実機では右スワイプが負のREL_DIALに対応するため、processorの

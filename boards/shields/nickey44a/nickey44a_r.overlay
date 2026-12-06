@@ -142,8 +142,8 @@
 
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
-        sensitivity = <75>;
-        scroll-sensitivity = <5>;
+        sensitivity = <85>;
+        scroll-sensitivity = <4>;
         hold-time = <250>;
         enable-power-management;
         /* Controller settings used when the listener's correction was measured. */

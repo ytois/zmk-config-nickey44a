@@ -88,6 +88,8 @@ def main():
     for name in ("single-tap", "two-finger-tap", "scroll", "switch-xy", "invert-x"):
         assert enabled(rt, name), name
     assert enabled(lt, "two-finger-tap") and enabled(lt, "scroll")
+    assert lt.props["scroll-sensitivity"].to_num() == 3
+    assert rt.props["scroll-sensitivity"].to_num() == 4
 
     ls = left.label2node["left_tps43_split"]
     rs = right.label2node["left_tps43_split"]
@@ -121,9 +123,9 @@ def main():
         chain.append((node, cells[:count]))
         del cells[:count]
     assert [n.name for n, _ in chain] == [
-        "left_swipe_axis_mapper", "left_wheel_to_hwheel", "left_motion_to_scroll",
-        "left_middle_click_mapper"]
-    assert [params for _, params in chain] == [[], [], [], []]
+        "zip_xy_scaler", "left_swipe_axis_mapper", "left_wheel_to_hwheel",
+        "left_motion_to_scroll", "left_middle_click_mapper"]
+    assert [params for _, params in chain] == [[1, 20], [], [], [], []]
 
     def process(kind, code, value, sync=True):
         # Model the pinned standard processors using the actual built properties.
@@ -147,9 +149,9 @@ def main():
     rel, key = c["INPUT_EV_REL"], c["INPUT_EV_KEY"]
     for value in (-32768, -100, -1, 0, 1, 100, 32767):
         assert process(rel, c["INPUT_REL_X"], value) == (
-            rel, c["INPUT_REL_HWHEEL"], value, True)
+            rel, c["INPUT_REL_HWHEEL"], int(value / 20), True)
         assert process(rel, c["INPUT_REL_Y"], value) == (
-            rel, c["INPUT_REL_WHEEL"], value, True)
+            rel, c["INPUT_REL_WHEEL"], int(value / 20), True)
         # Native two-finger vertical scroll is mapped before one-finger Y motion.
         assert process(rel, c["INPUT_REL_WHEEL"], value) == (
             rel, c["INPUT_REL_HWHEEL"], value, True)

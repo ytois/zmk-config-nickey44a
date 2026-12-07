@@ -87,6 +87,7 @@ def main():
     assert not enabled(rt, "press-and-hold")
     for name in ("single-tap", "two-finger-tap", "scroll", "switch-xy", "invert-x"):
         assert enabled(rt, name), name
+    assert rt.props["scroll-initial-distance"].to_num() == 10
     assert enabled(lt, "two-finger-tap") and enabled(lt, "scroll")
     assert lt.props["scroll-sensitivity"].to_num() == 3
     assert rt.props["scroll-sensitivity"].to_num() == 4

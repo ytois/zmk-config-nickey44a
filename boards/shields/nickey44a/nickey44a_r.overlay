@@ -137,6 +137,8 @@
         single-tap;
         two-finger-tap;
         scroll;
+        /* Start two-finger scrolling after less travel to reduce the dead zone. */
+        scroll-initial-distance = <10>;
         /* The listener swaps axes, so driver X controls host vertical scrolling. */
         invert-scroll-y;
 

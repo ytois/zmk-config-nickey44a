@@ -54,7 +54,7 @@ westのrevision、ZMK本体、Azoteqドライバーは変更しない。
 
 | 順序 | Processor                  | 結果                                                                                             |
 | ---- | -------------------------- | ------------------------------------------------------------------------------------------------ |
-| 1    | `zip_xy_scaler 1 20`       | 1本指のREL_X/Y移動量を1/20に抑える                                                               |
+| 1    | `left_xy_scroll_scaler 1 20` | 1本指のREL_X/Y移動量を1/20に抑え、余りを次のイベントへ持ち越す |
 | 2    | `left_swipe_axis_mapper`   | 元のREL_HWHEELをREL_DIALへ変換し、左右スワイプ用に保持                                           |
 | 3    | `left_wheel_to_hwheel`     | 元のREL_WHEEL（2本指上下スクロール）をREL_HWHEELへ変換                                           |
 | 4    | `left_motion_to_scroll`    | REL_X→REL_HWHEEL、REL_Y→REL_WHEELに変換し、1本指移動を2軸スクロールにする                        |
@@ -62,7 +62,7 @@ westのrevision、ZMK本体、Azoteqドライバーは変更しない。
 | 6    | `left_tps43_tab_swipe`     | REL_DIALからタブ移動を判定し、この軸のスクロール出力を抑止。REL_HWHEELは水平スクロールとして通過 |
 
 左TPS43の`scroll-sensitivity = <3>`で2本指スクロール感度を下げる。
-TPS43の`sensitivity = <85>`と`zip_xy_scaler 1 20`で、1本指移動のスクロール量は
+TPS43の`sensitivity = <85>`と`left_xy_scroll_scaler 1 20`で、1本指移動のスクロール量は
 入力移動量の約4.25%になる。右の2本指スワイプに使う`scroll-sensitivity = <4>`と
 同程度を狙った設定。左の2本指スクロールは`scroll-sensitivity = <3>`のまま。
 `invert-scroll-y`でWHEELの符号を反転してからHWHEELへ変換し、2本指上下操作を
@@ -87,8 +87,14 @@ invert-xは維持する。左に追加のorientation processorはない。
 右TPS43はpress-and-holdを無効にし、Layer 1で左右スワイプをタブ移動へ切り替える。
 通常レイヤーのスワイプ、タップ、スクロール、inertia、orientation、
 Layer 1 Snipe、電源管理、RST/RDYは維持。2本指スクロール開始距離を10 pxに下げ、
-スクロール開始までの移動量を減らす。左右TPS43の感度はどちらも75%に設定
-(100%が標準)。
+スクロール開始までの移動量を減らす。右centralでは
+`CONFIG_ZMK_POINTING_SMOOTH_SCROLLING=y`を有効にしてHID解像度倍率を使う。
+TPS43の`scroll-sensitivity`を64に上げ、入力側で`15/16`に縮小することで、
+Macに届く平均スクロール量を従来に近づけながら、小さい入力を扱いやすくする。
+左右の相対移動・スクロール用scalerは`track-remainders`を有効にし、除算時の
+端数を次のイベントへ持ち越す。慣性の起動・停止しきい値も入力倍率に合わせて
+15倍し、右のタブスワイプthresholdは16倍している。左右TPS43のポインター感度は
+どちらも85%に設定(100%が標準)。
 固定ZMKのHIDはボタン押下をカウントするため、右の移動イベントは左の
 BTN_0保持を解除しない。左保持中の右タップも、タップ終了後に左の押下が残る。
 

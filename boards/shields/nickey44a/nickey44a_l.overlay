@@ -55,6 +55,14 @@
         map = <INPUT_REL_WHEEL INPUT_REL_HWHEEL>;
     };
 
+    left_xy_scroll_scaler: left_xy_scroll_scaler {
+        compatible = "zmk,input-processor-scaler";
+        #input-processor-cells = <2>;
+        type = <INPUT_EV_REL>;
+        codes = <INPUT_REL_X INPUT_REL_Y>;
+        track-remainders;
+    };
+
     left_middle_click_mapper: left_middle_click_mapper {
         compatible = "zmk,input-processor-code-mapper";
         #input-processor-cells = <0>;
@@ -71,7 +79,7 @@
             reg = <0>;
             device = <&left_tps43>;
             /* Map one-finger XY motion after separating native swipe events. */
-            input-processors = <&zip_xy_scaler 1 20>,
+            input-processors = <&left_xy_scroll_scaler 1 20>,
                                <&left_swipe_axis_mapper>,
                                <&left_wheel_to_hwheel>,
                                <&left_motion_to_scroll>,

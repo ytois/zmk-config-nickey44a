@@ -72,13 +72,22 @@
         y-codes = <INPUT_REL_Y INPUT_REL_WHEEL>;
     };
 
+    tps43_scroll_scaler: tps43_scroll_scaler {
+        compatible = "zmk,input-processor-scaler";
+        #input-processor-cells = <2>;
+        type = <INPUT_EV_REL>;
+        codes = <INPUT_REL_WHEEL INPUT_REL_HWHEEL>;
+        track-remainders;
+    };
+
     tps43_touch_swipe: tps43_touch_swipe {
         compatible = "zmk,input-processor-touch-swipe";
         #input-processor-cells = <0>;
         hwheel-code = <INPUT_REL_HWHEEL>;
         wheel-code = <INPUT_REL_WHEEL>;
         touch-code = <INPUT_BTN_TOUCH>;
-        threshold = <8>;
+        /* Keep the same physical swipe distance after scroll sensitivity rises 16x. */
+        threshold = <128>;
         axis-ratio = <2>;
         left-keycode = <C_AC_BACK>;
         right-keycode = <C_AC_FORWARD>;
@@ -95,8 +104,8 @@
         touch-code = <INPUT_BTN_TOUCH>;
         tick-ms = <10>;
         decay-permille = <920>;
-        stop-threshold-q8 = <96>;
-        launch-threshold-q8 = <384>;
+        stop-threshold-q8 = <1440>;
+        launch-threshold-q8 = <5760>;
         ema-new-permille = <250>;
         cancel-scroll-inertia-on-ctrl;
     };
@@ -108,7 +117,8 @@
         input-processors = <&tps43_orientation (INPUT_TRANSFORM_XY_SWAP |
                                              INPUT_TRANSFORM_X_INVERT |
                                              INPUT_TRANSFORM_Y_INVERT)>,
-                           <&tps43_touch_swipe>, <&tps43_touch_inertia>;
+                           <&tps43_touch_swipe>, <&tps43_scroll_scaler 15 16>,
+                           <&tps43_touch_inertia>;
 
         snipe_layer {
             layers = <1>;
@@ -145,7 +155,8 @@
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
         sensitivity = <85>;
-        scroll-sensitivity = <4>;
+        /* Raise controller resolution; ZMK scales back down with remainders. */
+        scroll-sensitivity = <64>;
         hold-time = <250>;
         enable-power-management;
         /* Controller settings used when the listener's correction was measured. */

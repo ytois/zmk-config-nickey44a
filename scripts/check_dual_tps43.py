@@ -49,6 +49,7 @@ def main():
     assert lc.get("CONFIG_ZMK_SPLIT_ROLE_CENTRAL") != "y"
     assert rc.get("CONFIG_ZMK_SPLIT_ROLE_CENTRAL") == "y"
     assert rc.get("CONFIG_ZMK_INPUT_LISTENER") == "y"
+    assert rc.get("CONFIG_ZMK_POINTING_SMOOTH_SCROLLING") == "y"
     for name in ("ZMK_INPUT_PROCESSOR_SCALER", "ZMK_INPUT_PROCESSOR_CODE_MAPPER"):
         assert lc.get("CONFIG_" + name) == "y", name
     for name in ("ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_PROXY",
@@ -90,7 +91,7 @@ def main():
     assert rt.props["scroll-initial-distance"].to_num() == 10
     assert enabled(lt, "two-finger-tap") and enabled(lt, "scroll")
     assert lt.props["scroll-sensitivity"].to_num() == 3
-    assert rt.props["scroll-sensitivity"].to_num() == 4
+    assert rt.props["scroll-sensitivity"].to_num() == 64
 
     ls = left.label2node["left_tps43_split"]
     rs = right.label2node["left_tps43_split"]
@@ -111,11 +112,36 @@ def main():
     assert swipe.props["left-keycode"].to_num() == 0x0107002b
     assert swipe.props["right-keycode"].to_num() == 0x0307002b
     right_swipe = right.label2node["tps43_touch_swipe"]
+    assert right_swipe.props["threshold"].to_num() == 128
     assert right_swipe.props["left-keycode"].to_num() == 0x000c0224
     assert right_swipe.props["right-keycode"].to_num() == 0x000c0225
     assert right_swipe.props["override-layer"].to_num() == 1
     assert right_swipe.props["override-left-keycode"].to_num() == 0x0107002b
     assert right_swipe.props["override-right-keycode"].to_num() == 0x0307002b
+    right_scroll_scaler = right.label2node["tps43_scroll_scaler"]
+    assert right_scroll_scaler.props["codes"].to_nums() == [
+        c["INPUT_REL_WHEEL"], c["INPUT_REL_HWHEEL"]]
+    assert enabled(right_scroll_scaler, "track-remainders")
+    right_listener_cells = cells_of(right.label2node["tps43_listener"].props[
+        "input-processors"])
+    right_chain, right_params = [], []
+    while right_listener_cells:
+        node = right.phandle2node[right_listener_cells.pop(0)]
+        count = node.props["#input-processor-cells"].to_num()
+        right_chain.append(node.name)
+        right_params.append(right_listener_cells[:count])
+        del right_listener_cells[:count]
+    assert right_chain == ["tps43_orientation", "tps43_touch_swipe",
+                           "tps43_scroll_scaler", "tps43_touch_inertia"]
+    assert right_params[2] == [15, 16]
+    assert right.label2node["tps43_touch_inertia"].props[
+        "stop-threshold-q8"].to_num() == 1440
+    assert right.label2node["tps43_touch_inertia"].props[
+        "launch-threshold-q8"].to_num() == 5760
+
+    left_xy_scaler = left.label2node["left_xy_scroll_scaler"]
+    assert left_xy_scaler.props["codes"].to_nums() == [c["INPUT_REL_X"], c["INPUT_REL_Y"]]
+    assert enabled(left_xy_scaler, "track-remainders")
 
     chain, cells = [], cells_of(ls.props["input-processors"])
     while cells:
@@ -124,9 +150,11 @@ def main():
         chain.append((node, cells[:count]))
         del cells[:count]
     assert [n.name for n, _ in chain] == [
-        "zip_xy_scaler", "left_swipe_axis_mapper", "left_wheel_to_hwheel",
+        "left_xy_scroll_scaler", "left_swipe_axis_mapper", "left_wheel_to_hwheel",
         "left_motion_to_scroll", "left_middle_click_mapper"]
     assert [params for _, params in chain] == [[1, 20], [], [], [], []]
+
+    remainders = {}
 
     def process(kind, code, value, sync=True):
         # Model the pinned standard processors using the actual built properties.
@@ -136,7 +164,13 @@ def main():
             compatible = node.props["compatible"].to_string()
             if compatible == "zmk,input-processor-scaler":
                 if code in node.props["codes"].to_nums():
-                    value = int(value * params[0] / params[1])
+                    scaled = value * params[0]
+                    if enabled(node, "track-remainders"):
+                        key = (node.name, code)
+                        scaled += remainders.get(key, 0)
+                    value = int(scaled / params[1])
+                    if enabled(node, "track-remainders"):
+                        remainders[key] = scaled - value * params[1]
             elif compatible == "zmk,input-processor-code-mapper":
                 mapping = node.props["map"].to_nums()
                 for original, replacement in zip(mapping[::2], mapping[1::2]):
@@ -148,11 +182,15 @@ def main():
         return kind, code, value, sync
 
     rel, key = c["INPUT_EV_REL"], c["INPUT_EV_KEY"]
+    expected_remainders = {c["INPUT_REL_X"]: 0, c["INPUT_REL_Y"]: 0}
     for value in (-32768, -100, -1, 0, 1, 100, 32767):
-        assert process(rel, c["INPUT_REL_X"], value) == (
-            rel, c["INPUT_REL_HWHEEL"], int(value / 20), True)
-        assert process(rel, c["INPUT_REL_Y"], value) == (
-            rel, c["INPUT_REL_WHEEL"], int(value / 20), True)
+        for input_code, output_code in (("INPUT_REL_X", "INPUT_REL_HWHEEL"),
+                                        ("INPUT_REL_Y", "INPUT_REL_WHEEL")):
+            code, out_code = c[input_code], c[output_code]
+            total = value + expected_remainders[code]
+            expected = int(total / 20)
+            expected_remainders[code] = total - expected * 20
+            assert process(rel, code, value) == (rel, out_code, expected, True)
         # Native two-finger vertical scroll is mapped before one-finger Y motion.
         assert process(rel, c["INPUT_REL_WHEEL"], value) == (
             rel, c["INPUT_REL_HWHEEL"], value, True)
@@ -170,12 +208,12 @@ def main():
         count += 1 if value else -1
         assert count == expected
     for _ in range(100):
-        assert process(rel, c["INPUT_REL_X"], 5)[2] == 0
+        assert process(rel, c["INPUT_REL_X"], 5)[1] == c["INPUT_REL_HWHEEL"]
         assert count == 1  # Right movement sends no button release.
     count -= 1
     assert count == 0
     print("PASS: built pins, gestures, split routing, roles, battery/sleep/Studio config")
-    print("PASS: processor order, two-axis motion scrolling, swipe/scroll separation, tab keys, sync")
+    print("PASS: processor order, smooth HID scroll, remainder scaling, swipe/tab separation")
     print("PASS: event model preserves left hold through movement and a right tap")
     print("Hardware/BLE/Deep Sleep acceptance tests remain manual.")
 

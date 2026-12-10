@@ -38,11 +38,13 @@ is unchanged.
 
 ## Tuning and hardware validation
 
-Nickey44A starts with threshold=8 and axis-ratio=2. The pinned TPS43 driver
-outputs only its dominant scroll axis per sample, truncated as movement *
-scroll-sensitivity / 100. At sensitivity=5, eight emitted units correspond
-to approximately 160 controller movement units before per-sample truncation.
-This is a starting candidate, not a measured physical distance or guarantee.
+Nickey44A uses threshold=8 and axis-ratio=2 for the left pad, and threshold=128
+and axis-ratio=2 for the right pad. Right TPS43 `scroll-sensitivity` is raised
+from 4 to 64 for finer device-side quantization, so its threshold is multiplied
+by 16 to keep the physical swipe distance approximately unchanged. The right
+listener then scales wheel events by 15/16 with remainder tracking and emits
+them using ZMK smooth-scrolling HID. These values are configuration estimates,
+not measured physical distances or guarantees.
 The processor can observe only the selected, transformed axis; discarded
 diagonal components and future vertical motion cannot inform an earlier fire.
 Very slow movements can truncate to zero. Confirm direction on hardware.
